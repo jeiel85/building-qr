@@ -53,6 +53,8 @@
       background-attachment: fixed;
       line-height: 1.6;
       -webkit-font-smoothing: antialiased;
+      word-break: keep-all;
+      overflow-wrap: break-word;
     }
     a { color: inherit; }
     .wrap { width: 100%; max-width: var(--maxw); margin: 0 auto; padding: 0 20px; }
@@ -65,7 +67,7 @@
       border-bottom: 1px solid var(--line);
     }
     .nav-inner { display: flex; align-items: center; justify-content: space-between; height: 60px; }
-    .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; letter-spacing: -0.01em; }
+    .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; letter-spacing: -0.01em; text-decoration: none; }
     .brand img { width: 28px; height: 28px; border-radius: 7px; }
     .nav-links { display: flex; gap: 8px; align-items: center; }
     .btn {
@@ -231,17 +233,17 @@
             <li>스캔 가능한 2D 미리보기</li>
             <li>3D 빌딩숲 아트 보기</li>
             <li>3D ↔ 2D 모드 전환</li>
-            <li>PNG 내보내기 · 모바일 공유</li>
+            <li>PNG 내보내기(투명 배경) · 모바일 공유</li>
             <li>기본 프리셋 · Android 앱 패키징</li>
+            <li>한국어/영어 다국어</li>
           </ul>
         </div>
         <div class="col">
           <h3><span class="tag next">이후</span> 다음 단계</h3>
           <ul class="list">
-            <li>프리셋·팔레트 확장, 투명 배경</li>
+            <li>프리셋·팔레트 확장</li>
             <li>최근 생성 기록 복구</li>
             <li>명함·초대장·행사 템플릿</li>
-            <li>한국어/영어 다국어</li>
             <li>고해상도 export 개선</li>
           </ul>
         </div>
