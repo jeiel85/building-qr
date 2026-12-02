@@ -1,7 +1,7 @@
 /* Building QR service worker — runtime caching so the app installs and works
    offline after the first visit. No precache manifest needed (works with
    hashed asset names). */
-const CACHE = 'building-qr-v1';
+const CACHE = 'building-qr-v2';
 
 self.addEventListener('install', () => self.skipWaiting());
 
@@ -27,8 +27,11 @@ self.addEventListener('fetch', (event) => {
       (async () => {
         try {
           const res = await fetch(req);
-          const cache = await caches.open(CACHE);
-          cache.put('/', res.clone());
+          // Only a good page may become the offline shell (not a 404/500 error page).
+          if (res.ok) {
+            const cache = await caches.open(CACHE);
+            cache.put('/', res.clone());
+          }
           return res;
         } catch {
           const cache = await caches.open(CACHE);

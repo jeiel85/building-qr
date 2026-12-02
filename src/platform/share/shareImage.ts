@@ -22,11 +22,13 @@ export function downloadBlob(blob: Blob, filename: string): void {
   document.body.appendChild(a);
   a.click();
   a.remove();
-  URL.revokeObjectURL(url);
+  // Revoking in the same tick can cancel the download in Firefox and Safari.
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
 export type SaveResult = 'saved' | 'downloaded';
-export type ShareResult = 'shared' | 'downloaded' | 'saved';
+/** 'cancelled': the user closed the share sheet — nothing was shared or saved. */
+export type ShareResult = 'shared' | 'downloaded' | 'saved' | 'cancelled';
 
 function blobToBase64(blob: Blob): Promise<string> {
   return new Promise((resolve, reject) => {
@@ -72,7 +74,9 @@ export async function shareImageOrDownload(
       await Share.share({ title: meta?.title, text: meta?.text, files: [written.uri] });
       return 'shared';
     } catch {
-      return 'saved'; // user cancelled; the file is in cache
+      // Closed the share sheet. The file only sits in the app cache, which the user cannot
+      // see, so do not report it as saved.
+      return 'cancelled';
     }
   }
 
@@ -82,7 +86,7 @@ export async function shareImageOrDownload(
       await navigator.share({ files: [file], title: meta?.title, text: meta?.text });
       return 'shared';
     } catch (err) {
-      if (err instanceof DOMException && err.name === 'AbortError') return 'shared';
+      if (err instanceof DOMException && err.name === 'AbortError') return 'cancelled';
     }
   }
   downloadBlob(blob, filename);

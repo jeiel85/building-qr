@@ -77,13 +77,15 @@ export function ExportPanel({ matrix, blockScene, captureArt, canCaptureArt }: E
         action === 'share'
           ? await shareImageOrDownload(blob, name, { title: APP_NAME, text: t('share.text') })
           : await saveImage(blob, name);
-      setNote(
-        result === 'shared'
-          ? t('export.shared')
-          : result === 'saved'
-            ? t('export.saved')
-            : t('export.downloaded'),
-      );
+      if (result !== 'cancelled') {
+        setNote(
+          result === 'shared'
+            ? t('export.shared')
+            : result === 'saved'
+              ? t('export.saved')
+              : t('export.downloaded'),
+        );
+      }
     } catch {
       setErr(t('export.failed'));
     } finally {
