@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { DEFAULT_QUIET_ZONE } from '../qr/qrScanHeuristics';
 
 /**
  * Auto camera (spherical: azimuth + elevation). In art mode it orbits at an
@@ -6,12 +7,13 @@ import * as THREE from 'three';
  * top-down and snaps the azimuth to the nearest 90° so the flat grid is
  * axis-aligned. `up` stays (0,1,0) throughout (no roll). The camera distance is
  * computed from the viewport aspect so the city/QR always fits (no clipping on
- * tall phone screens).
+ * tall phone screens). The 2D framing includes the quiet zone (the light margin
+ * scanners need around the symbol), not just the module grid.
  */
 const ISO_ELEVATION = Math.PI * 0.19; // ~34° above the ground
 const FLAT_ELEVATION = Math.PI * 0.495; // ~89° (near top-down; not 90° to avoid degeneracy)
 const ISO_FIT = 1.5; // fit the footprint's diagonal at any orbit angle
-const FLAT_FIT = 1.1; // fit the square QR with a small margin
+const FLAT_FIT = 1.04; // fit the square QR + its quiet zone with a small margin
 const MIN_ELEVATION = Math.PI * 0.05; // ~9°: floor so a user drag never dips below the ground
 // User vertical-tilt offset bounds (added on top of ISO in 3D, faded out in 2D).
 const MIN_ELEVATION_OFFSET = MIN_ELEVATION - ISO_ELEVATION; // down to ~9°
@@ -24,10 +26,12 @@ export class CameraController {
   private elevationOffset = 0; // user drag tilt (3D only)
   private progress = 0;
   private readonly size: number;
+  private readonly flatFootprint: number;
   private readonly target = new THREE.Vector3();
 
-  constructor(size: number) {
+  constructor(size: number, quietZone: number = DEFAULT_QUIET_ZONE) {
     this.size = size;
+    this.flatFootprint = size + quietZone * 2;
     this.camera = new THREE.PerspectiveCamera(42, 1, 0.1, 4000);
     this.apply();
   }
@@ -50,7 +54,8 @@ export class CameraController {
       FLAT_ELEVATION,
     );
     const radius =
-      this.fitDistance(this.size * ISO_FIT) * (1 - p) + this.fitDistance(this.size * FLAT_FIT) * p;
+      this.fitDistance(this.size * ISO_FIT) * (1 - p) +
+      this.fitDistance(this.flatFootprint * FLAT_FIT) * p;
     const cosE = Math.cos(elevation);
     const sinE = Math.sin(elevation);
 

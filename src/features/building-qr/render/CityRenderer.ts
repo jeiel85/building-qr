@@ -2,7 +2,8 @@ import * as THREE from 'three';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
-import type { BlockScene } from '../art';
+import { getPalette, type BlockScene } from '../art';
+import { DEFAULT_QUIET_ZONE } from '../qr/qrScanHeuristics';
 import type { ViewMode } from '../store/buildingQrStore';
 import { prefersReducedMotion } from '@/platform';
 import { createScene } from './createScene';
@@ -14,9 +15,15 @@ const MAX_DPR = 2;
 const TRANSITION_SECONDS = 1.0;
 const TRANSITION_SECONDS_REDUCED = 0.32; // reduced-motion: short, not an instant jump
 const AMBIENT_ART = 0.6;
-const AMBIENT_FLAT = 1.0;
+// Flat-lit in 2D so colors hit at face value (max scan contrast). three.js uses
+// physically based light units, so a Lambert surface under an ambient light of
+// intensity I reflects color * I / π — π makes the white streets render white
+// instead of mid-gray.
+const AMBIENT_FLAT = Math.PI;
 const KEY_ART = 1.1;
-const KEY_FLAT = 0.0; // flat-lit in 2D so colors hit at face value (max scan contrast)
+const KEY_FLAT = 0.0;
+const FILL_ART = 0.25;
+const FILL_FLAT = 0.0;
 const FOG_COLOR = 0x120b30;
 // Gentle, tight bloom. Strength is the anti-blowout lever: dense city centers
 // pack many lit windows, and bloom is additive, so a high strength stacks them
@@ -58,6 +65,8 @@ export class CityRenderer {
   private readonly fog: THREE.Fog;
   private camera: CameraController;
   private city: InstancedCity | null = null;
+  /** Light quiet-zone margin under the QR; fades in only for the 2D scan view. */
+  private readonly quietZone: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial>;
   private citySize: number;
   private readonly observer: ResizeObserver;
   private readonly reducedMotion: boolean;
@@ -100,6 +109,16 @@ export class CityRenderer {
     this.lights = createLights();
     this.scene.add(this.lights.ambient, this.lights.key, this.lights.fill);
 
+    const quietGeometry = new THREE.PlaneGeometry(1, 1);
+    quietGeometry.rotateX(-Math.PI / 2);
+    this.quietZone = new THREE.Mesh(
+      quietGeometry,
+      new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false, fog: false }),
+    );
+    this.quietZone.position.y = -0.02; // just under the flattened blocks
+    this.quietZone.visible = false;
+    this.scene.add(this.quietZone);
+
     this.camera = new CameraController(initial.size);
 
     this.composer = new EffectComposer(this.renderer);
@@ -127,6 +146,9 @@ export class CityRenderer {
     this.citySize = blockScene.size;
     this.city = createInstancedBlocks(blockScene);
     this.scene.add(this.city.mesh);
+    const quietSide = blockScene.size + DEFAULT_QUIET_ZONE * 2;
+    this.quietZone.scale.set(quietSide, 1, quietSide);
+    this.quietZone.material.color.set(getPalette(blockScene.paletteId).scanLight);
     // Preserve the current azimuth so changing preset in 2D keeps the QR
     // axis-aligned (a fresh camera would reset to 45° → a rhombus).
     const azimuth = this.camera.getAngle();
@@ -196,6 +218,9 @@ export class CityRenderer {
     this.camera.setProgress(p);
     this.lights.ambient.intensity = AMBIENT_ART + (AMBIENT_FLAT - AMBIENT_ART) * p;
     this.lights.key.intensity = KEY_ART + (KEY_FLAT - KEY_ART) * p;
+    this.lights.fill.intensity = FILL_ART + (FILL_FLAT - FILL_ART) * p;
+    this.quietZone.material.opacity = p;
+    this.quietZone.visible = p > 0.001;
     // Bloom + fog belong to the 3D night view only; both fade out as it flattens
     // so the 2D scan view stays crisp and high-contrast.
     this.bloomPass.strength = BLOOM_STRENGTH * (1 - p);
@@ -297,6 +322,8 @@ export class CityRenderer {
     el.removeEventListener('pointerup', this.onPointerUp);
     el.removeEventListener('pointercancel', this.onPointerUp);
     this.disposeCity();
+    this.quietZone.geometry.dispose();
+    this.quietZone.material.dispose();
     this.bloomPass.dispose();
     this.composer.dispose();
     this.renderer.dispose();

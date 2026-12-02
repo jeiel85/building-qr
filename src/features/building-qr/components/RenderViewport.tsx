@@ -30,6 +30,9 @@ export const RenderViewport = forwardRef<RenderViewportHandle, RenderViewportPro
     const rendererRef = useRef<CityRenderer | null>(null);
     const [webgl] = useState(() => isWebGLAvailable());
     const [loading, setLoading] = useState(webgl);
+    // The renderer chunk failed to load (offline / stale deploy) or WebGL
+    // context creation failed despite the capability probe → 2D fallback.
+    const [failed, setFailed] = useState(false);
 
     // Refs so the async-loaded renderer starts from the latest state.
     const blockSceneRef = useRef(blockScene);
@@ -41,13 +44,20 @@ export const RenderViewport = forwardRef<RenderViewportHandle, RenderViewportPro
       if (!webgl || !hostRef.current) return;
       let cancelled = false;
       const host = hostRef.current;
-      void import('../render/CityRenderer').then(({ CityRenderer }) => {
-        if (cancelled) return;
-        const renderer = new CityRenderer(host, blockSceneRef.current);
-        renderer.setViewMode(viewModeRef.current);
-        rendererRef.current = renderer;
-        setLoading(false);
-      });
+      import('../render/CityRenderer')
+        .then(({ CityRenderer }) => {
+          if (cancelled) return;
+          const renderer = new CityRenderer(host, blockSceneRef.current);
+          renderer.setViewMode(viewModeRef.current);
+          rendererRef.current = renderer;
+          setLoading(false);
+        })
+        .catch((error: unknown) => {
+          if (cancelled) return;
+          console.error('3D renderer failed to start; showing the 2D QR instead.', error);
+          setLoading(false);
+          setFailed(true);
+        });
       return () => {
         cancelled = true;
         rendererRef.current?.dispose();
@@ -75,7 +85,7 @@ export const RenderViewport = forwardRef<RenderViewportHandle, RenderViewportPro
       [],
     );
 
-    if (!webgl) {
+    if (!webgl || failed) {
       return (
         <div className="qr-stage">
           <QrCanvas matrix={matrix} moduleSize={8} />
