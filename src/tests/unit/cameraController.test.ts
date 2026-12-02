@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
 import { CameraController } from '@/features/building-qr/render/cameraController';
+import { DEFAULT_QUIET_ZONE } from '@/features/building-qr/qr';
 
 /** Screen-space vector from world `a` to world `b` after projection. */
 function screenVec(cam: THREE.Camera, a: THREE.Vector3, b: THREE.Vector3): [number, number] {
@@ -72,6 +73,28 @@ describe('CameraController 2D framing (no clipping)', () => {
         const ndc = corner.clone().project(cc.camera);
         expect(Math.abs(ndc.x), `x @ aspect ${aspect}`).toBeLessThan(0.99);
         expect(Math.abs(ndc.y), `y @ aspect ${aspect}`).toBeLessThan(0.99);
+      }
+    }
+  });
+
+  it('also keeps the quiet zone (light margin scanners need) inside the frustum', () => {
+    const q = half + DEFAULT_QUIET_ZONE;
+    const quietCorners = [
+      new THREE.Vector3(-q, 0, -q),
+      new THREE.Vector3(q, 0, -q),
+      new THREE.Vector3(-q, 0, q),
+      new THREE.Vector3(q, 0, q),
+    ];
+    for (const aspect of [0.5, 0.7, 1, 1.6]) {
+      const cc = new CameraController(SIZE);
+      cc.setAspect(aspect);
+      cc.setAngle(0);
+      cc.setProgress(1);
+      cc.camera.updateMatrixWorld(true);
+      for (const corner of quietCorners) {
+        const ndc = corner.clone().project(cc.camera);
+        expect(Math.abs(ndc.x), `x @ aspect ${aspect}`).toBeLessThan(1);
+        expect(Math.abs(ndc.y), `y @ aspect ${aspect}`).toBeLessThan(1);
       }
     }
   });

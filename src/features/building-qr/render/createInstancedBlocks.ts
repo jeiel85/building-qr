@@ -7,6 +7,19 @@ const FLAT_HEIGHT = 0.06;
 /** How far the dark (building) modules darken toward black in 2D, for scan contrast. */
 const SCAN_DARKEN = 0.55;
 
+/**
+ * Darken toward black in sRGB — the same math as the colored PNG export
+ * (render2d/renderColoredQr.ts). THREE.Color#lerp works in linear space, where
+ * the same factor leaves light hues (e.g. the noir finder towers) far too light
+ * for a scanner.
+ */
+function darkenSrgb(color: THREE.Color, amount: number): THREE.Color {
+  const srgb = { r: 0, g: 0, b: 0 };
+  color.getRGB(srgb, THREE.SRGBColorSpace);
+  const k = 1 - amount;
+  return new THREE.Color().setRGB(srgb.r * k, srgb.g * k, srgb.b * k, THREE.SRGBColorSpace);
+}
+
 export interface InstancedCity {
   mesh: THREE.InstancedMesh;
   /** progress 0 = full 3D skyline, 1 = flat high-contrast top-down QR. */
@@ -28,7 +41,6 @@ export function createInstancedBlocks(scene: BlockScene): InstancedCity {
   const center = (scene.size - 1) / 2;
   const dummy = new THREE.Object3D();
   const tmp = new THREE.Color();
-  const black = new THREE.Color(0x000000);
   const scanLight = new THREE.Color(palette.scanLight);
 
   const count = scene.blocks.length;
@@ -47,7 +59,7 @@ export function createInstancedBlocks(scene: BlockScene): InstancedCity {
     baseColors.push(base);
     // light modules (streets) -> white; dark modules -> darkened hue
     scanColors.push(
-      block.type === 'ground' ? scanLight.clone() : base.clone().lerp(black, SCAN_DARKEN),
+      block.type === 'ground' ? scanLight.clone() : darkenSrgb(base, SCAN_DARKEN),
     );
     // windows only on buildings/towers
     aBuilding[i] = block.type === 'building' || block.type === 'tower' ? 1 : 0;
