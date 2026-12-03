@@ -39,12 +39,34 @@ function blobToBase64(blob: Blob): Promise<string> {
   });
 }
 
+/**
+ * Add a local timestamp before the extension: `a.png` → `a-20261203-091502.png`.
+ * Native saves go to a fixed Documents folder where `writeFile` overwrites, so
+ * without this the next export with the same options would replace the last one.
+ */
+export function timestampedFileName(filename: string, now: Date = new Date()): string {
+  const p = (n: number) => String(n).padStart(2, '0');
+  const stamp =
+    `${now.getFullYear()}${p(now.getMonth() + 1)}${p(now.getDate())}` +
+    `-${p(now.getHours())}${p(now.getMinutes())}${p(now.getSeconds())}`;
+  const dot = filename.lastIndexOf('.');
+  return dot > 0
+    ? `${filename.slice(0, dot)}-${stamp}${filename.slice(dot)}`
+    : `${filename}-${stamp}`;
+}
+
+/** Capacitor's Share plugin rejects with "Share canceled" when the sheet is dismissed. */
+export function isShareCancellation(err: unknown): boolean {
+  const message = err instanceof Error ? err.message : typeof err === 'string' ? err : '';
+  return /cancel/i.test(message);
+}
+
 /** Save the image — native: Documents folder; web: browser download. */
 export async function saveImage(blob: Blob, filename: string): Promise<SaveResult> {
   if (Capacitor.isNativePlatform()) {
     const { Filesystem, Directory } = await import('@capacitor/filesystem');
     await Filesystem.writeFile({
-      path: filename,
+      path: timestampedFileName(filename),
       data: await blobToBase64(blob),
       directory: Directory.Documents,
       recursive: true,
@@ -73,10 +95,13 @@ export async function shareImageOrDownload(
     try {
       await Share.share({ title: meta?.title, text: meta?.text, files: [written.uri] });
       return 'shared';
-    } catch {
+    } catch (err) {
       // Closed the share sheet. The file only sits in the app cache, which the user cannot
       // see, so do not report it as saved.
-      return 'cancelled';
+      if (isShareCancellation(err)) return 'cancelled';
+      // Any other failure (no share target, file provider error) must reach the UI,
+      // which shows "save failed" — reporting it as a cancel would show nothing at all.
+      throw err;
     }
   }
 

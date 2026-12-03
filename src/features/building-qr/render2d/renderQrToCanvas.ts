@@ -40,6 +40,19 @@ export function qrLayout(size: number, quietZone: number, moduleSize: number): Q
 }
 
 /**
+ * Get a 2D context or throw. Browsers return null when the canvas is too large
+ * for the device (e.g. a 4096px export on a low-memory phone); drawing nothing
+ * and carrying on would hand the user a blank PNG as a "successful" export.
+ */
+export function require2dContext(canvas: HTMLCanvasElement): CanvasRenderingContext2D {
+  const ctx = canvas.getContext('2d');
+  if (!ctx) {
+    throw new Error(`2D canvas context unavailable (${canvas.width}x${canvas.height})`);
+  }
+  return ctx;
+}
+
+/**
  * Draw a QR matrix to a canvas in scan-safe mode: quiet zone preserved,
  * pure black/white contrast, finder patterns rendered crisply (no decoration).
  */
@@ -57,8 +70,7 @@ export function drawQrToCanvas(
   canvas.width = layout.pixels;
   canvas.height = layout.pixels;
 
-  const ctx = canvas.getContext('2d');
-  if (!ctx) return layout;
+  const ctx = require2dContext(canvas);
 
   if (options.transparent) {
     ctx.clearRect(0, 0, layout.pixels, layout.pixels);

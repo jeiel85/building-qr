@@ -13,6 +13,7 @@ export {
   drawQrToCanvas,
   qrToPngBlob,
   moduleSizeForResolution,
+  require2dContext,
   SCAN_COLORS,
   type Qr2dOptions,
   type QrLayout,
