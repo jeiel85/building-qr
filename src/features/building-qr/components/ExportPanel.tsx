@@ -1,7 +1,11 @@
 import { useState } from 'react';
 import type { BlockScene } from '../art';
 import type { QrMatrix } from '../qr';
-import { drawQrToCanvas, moduleSizeForResolution } from '../render2d/renderQrToCanvas';
+import {
+  drawQrToCanvas,
+  moduleSizeForResolution,
+  require2dContext,
+} from '../render2d/renderQrToCanvas';
 import { drawColoredQrToCanvas } from '../render2d/renderColoredQr';
 import { blobToImage, canvasToPngBlob, drawShareCard } from '../render2d/shareCard';
 import { saveImage, shareImageOrDownload } from '@/platform';
@@ -37,13 +41,13 @@ export function ExportPanel({ matrix, blockScene, captureArt, canCaptureArt }: E
       const img = await blobToImage(await captureArt(resolution));
       canvas.width = img.width;
       canvas.height = img.height;
-      canvas.getContext('2d')?.drawImage(img, 0, 0);
+      require2dContext(canvas).drawImage(img, 0, 0);
       return canvas;
     }
     const moduleSize = moduleSizeForResolution(matrix.size, matrix.quietZone, resolution);
     const transp = transparent && style === 'plain';
     if (color === 'color' && blockScene) {
-      drawColoredQrToCanvas(canvas, blockScene, { moduleSize, transparent: transp });
+      drawColoredQrToCanvas(canvas, matrix, blockScene, { moduleSize, transparent: transp });
     } else {
       drawQrToCanvas(canvas, matrix, { moduleSize, transparent: transp });
     }
@@ -86,7 +90,8 @@ export function ExportPanel({ matrix, blockScene, captureArt, canCaptureArt }: E
               : t('export.downloaded'),
         );
       }
-    } catch {
+    } catch (error) {
+      console.error('Image export failed', error);
       setErr(t('export.failed'));
     } finally {
       setBusy(false);

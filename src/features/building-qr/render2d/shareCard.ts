@@ -5,6 +5,8 @@
  * high contrast preserved) so scannability is unaffected.
  */
 
+import { require2dContext } from './renderQrToCanvas';
+
 export interface ShareCardOptions {
   kind: 'qr' | 'art';
   size?: number;
@@ -66,8 +68,7 @@ export function drawShareCard(
   const size = options.size ?? 1080;
   canvas.width = size;
   canvas.height = size;
-  const ctx = canvas.getContext('2d');
-  if (!ctx) return;
+  const ctx = require2dContext(canvas);
 
   // background
   const g = ctx.createLinearGradient(0, 0, 0, size);

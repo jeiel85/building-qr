@@ -97,6 +97,13 @@ export const RenderViewport = forwardRef<RenderViewportHandle, RenderViewportPro
     return (
       <div className="city-host" role="img" aria-label={t('render.aria')} aria-busy={loading}>
         <div ref={hostRef} className="city-host-gl" />
+        {viewMode === 'scan2d' && blockScene.truncated && (
+          // The block scene stops at MAX_BLOCKS, so the top-down 3D view of a large
+          // symbol is missing its bottom rows and cannot scan. Show the full matrix.
+          <div className="city-scan-overlay" data-testid="scan-overlay">
+            <QrCanvas matrix={matrix} moduleSize={8} />
+          </div>
+        )}
         {loading && (
           <div className="city-loading">
             <span className="spinner" aria-hidden="true" />

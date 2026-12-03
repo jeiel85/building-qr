@@ -25,18 +25,23 @@ export interface GenerateQrMatrixOptions {
  * Pure: turn a string into a QR module grid. Deterministic for a given
  * (input, errorCorrectionLevel). Throws {@link QrGenerationError} with a
  * user-facing message on empty/oversized/invalid input.
+ *
+ * Leading/trailing whitespace is trimmed before encoding (validateQrInput
+ * measures the trimmed text too): a pasted " https://…" would otherwise be
+ * encoded with the space, and camera apps read it as plain text, not a link.
  */
 export function generateQrMatrix(input: string, options: GenerateQrMatrixOptions = {}): QrMatrix {
   const errorCorrectionLevel = options.errorCorrectionLevel ?? DEFAULT_ERROR_CORRECTION_LEVEL;
   const quietZone = options.quietZone ?? DEFAULT_QUIET_ZONE;
 
-  if (input.trim().length === 0) {
+  const text = input.trim();
+  if (text.length === 0) {
     throw new QrGenerationError('empty');
   }
 
   let qr: QRCode.QRCode;
   try {
-    qr = QRCode.create(input, { errorCorrectionLevel });
+    qr = QRCode.create(text, { errorCorrectionLevel });
   } catch (cause) {
     throw new QrGenerationError('failed', { cause });
   }
@@ -51,5 +56,5 @@ export function generateQrMatrix(input: string, options: GenerateQrMatrixOptions
     modules.push(cells);
   }
 
-  return { modules, size, version: qr.version, errorCorrectionLevel, input, quietZone };
+  return { modules, size, version: qr.version, errorCorrectionLevel, input: text, quietZone };
 }

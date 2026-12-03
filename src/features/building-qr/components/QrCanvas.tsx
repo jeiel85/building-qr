@@ -13,7 +13,14 @@ export function QrCanvas({ matrix, moduleSize = 8 }: QrCanvasProps) {
 
   useEffect(() => {
     const canvas = ref.current;
-    if (canvas) drawQrToCanvas(canvas, matrix, { moduleSize });
+    if (!canvas) return;
+    try {
+      drawQrToCanvas(canvas, matrix, { moduleSize });
+    } catch (error) {
+      // No 2D context (canvas unsupported or out of memory): leave the preview
+      // empty rather than crash the screen; exports report their own failure.
+      console.error('QR preview could not be drawn', error);
+    }
   }, [matrix, moduleSize]);
 
   return (
